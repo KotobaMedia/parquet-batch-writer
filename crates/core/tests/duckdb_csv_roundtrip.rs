@@ -62,15 +62,15 @@ fn write_parquet_export_csv_with_duckdb_and_compare() -> Result<()> {
             max_rows_per_batch: 2,
         },
     )?;
-    writer.add_rows(rows.into_iter())?;
+    writer.add_rows(rows)?;
     writer.finish()?;
 
-    // Use DuckDB to export to CSV, with geometry as lowercase hex to avoid case-mismatch
+    // Export geometry as lowercase WKB hex to match the fixture.
     let conn = Connection::open_in_memory()?;
     let parquet_path = tmp.parquet.to_str().unwrap();
     let csv_path = tmp.csv.to_str().unwrap();
     let sql = format!(
-        "COPY (SELECT id, name, lower(hex(geom)) AS geom FROM read_parquet('{}') ORDER BY id) TO '{}' WITH (HEADER, DELIMITER ',');",
+        "COPY (SELECT id, name, lower(hex(ST_AsWKB(geom))) AS geom FROM read_parquet('{}') ORDER BY id) TO '{}' WITH (HEADER, DELIMITER ',');",
         parquet_path, csv_path
     );
     conn.execute_batch(&sql)?;

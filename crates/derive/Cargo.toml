@@ -1,7 +1,6 @@
 [package]
 name = "geoparquet-batch-writer-derive"
 description = "A library for convenient batch writing of GeoParquet files (derive macro)"
-homepage = "https://github.com/KotobaMedia/geoparquet-batch-writer/"
 repository = "https://github.com/KotobaMedia/geoparquet-batch-writer/"
 version = "0.1.4"
 license = "MIT"
@@ -12,7 +11,7 @@ publish = true
 proc-macro = true
 
 [dependencies]
-darling = "0.21"
+darling = "0.24"
 proc-macro2 = "1"
 quote = "1"
-syn = { version = "2", features = ["full"] }
+syn = { version = "3", features = ["full"] }

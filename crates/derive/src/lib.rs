@@ -167,59 +167,24 @@ fn impl_geoparquet_row_data(input: &DeriveInput) -> syn::Result<TokenStream> {
             "XYM" => quote!(::geoparquet_batch_writer::__dep::geoarrow_schema::Dimension::XYM),
             _ => quote!(::geoparquet_batch_writer::__dep::geoarrow_schema::Dimension::XY),
         };
-        let ty_ctor_two = match kind {
-            GeometryKind::Point => Some(quote!(
-                ::geoparquet_batch_writer::__dep::geoarrow_schema::PointType::new
-            )),
-            GeometryKind::LineString => Some(quote!(
-                ::geoparquet_batch_writer::__dep::geoarrow_schema::LineStringType::new
-            )),
-            GeometryKind::Polygon => Some(quote!(
-                ::geoparquet_batch_writer::__dep::geoarrow_schema::PolygonType::new
-            )),
-            GeometryKind::MultiPoint => Some(quote!(
-                ::geoparquet_batch_writer::__dep::geoarrow_schema::MultiPointType::new
-            )),
-            GeometryKind::MultiLineString => Some(quote!(
-                ::geoparquet_batch_writer::__dep::geoarrow_schema::MultiLineStringType::new
-            )),
-            GeometryKind::MultiPolygon => Some(quote!(
-                ::geoparquet_batch_writer::__dep::geoarrow_schema::MultiPolygonType::new
-            )),
+        let schema_type = match kind {
+            GeometryKind::Point => quote!(PointType),
+            GeometryKind::LineString => quote!(LineStringType),
+            GeometryKind::Polygon => quote!(PolygonType),
+            GeometryKind::MultiPoint => quote!(MultiPointType),
+            GeometryKind::MultiLineString => quote!(MultiLineStringType),
+            GeometryKind::MultiPolygon => quote!(MultiPolygonType),
+            GeometryKind::Geometry => quote!(GeometryType),
+            GeometryKind::GeometryCollection => quote!(GeometryCollectionType),
+        };
+        let dimension_arg = match kind {
             GeometryKind::Geometry => None,
-            GeometryKind::GeometryCollection => None,
+            _ => Some(quote!(#dim_expr,)),
         };
-        let one_arg_ctor = match kind {
-            GeometryKind::Geometry => Some(quote!(
-                ::geoparquet_batch_writer::__dep::geoarrow_schema::GeometryType::new
-            )),
-            GeometryKind::GeometryCollection => Some(quote!(
-                ::geoparquet_batch_writer::__dep::geoarrow_schema::GeometryCollectionType::new
-            )),
-            _ => None,
-        };
-
-        if let Some(ctor) = ty_ctor_two {
-            quote! {
-                let #geom_type_ident = {
-                    let dim = #dim_expr;
-                    #ctor(dim, ::std::sync::Arc::new(::std::default::Default::default()))
-                };
-            }
-        } else if let Some(ctor1) = one_arg_ctor {
-            quote! {
-                let #geom_type_ident = {
-                    #ctor1(::std::sync::Arc::new(::std::default::Default::default()))
-                };
-            }
-        } else {
-            // Fallback, should not happen
-            quote! {
-                let #geom_type_ident = {
-                    let dim = #dim_expr;
-                    ::geoparquet_batch_writer::__dep::geoarrow_schema::GeometryType::new(::std::sync::Arc::new(::std::default::Default::default()))
-                };
-            }
+        quote! {
+            let #geom_type_ident = ::geoparquet_batch_writer::__dep::geoarrow_schema::#schema_type::new(
+                #dimension_arg ::std::default::Default::default()
+            );
         }
     };
 
@@ -238,73 +203,29 @@ fn impl_geoparquet_row_data(input: &DeriveInput) -> syn::Result<TokenStream> {
                 #geom_type_ident.to_field(#col_name_lit, #is_option)
             });
 
-            // Arrays: choose correct builder and push method
-            let b_ident = format_ident!("__gp_geom_builder");
-            let arr_ident = format_ident!("__gp_arr_{}", idx);
+            let builder = match kind {
+                GeometryKind::Point => quote!(PointBuilder),
+                GeometryKind::LineString => quote!(LineStringBuilder),
+                GeometryKind::Polygon => quote!(PolygonBuilder),
+                GeometryKind::MultiPoint => quote!(MultiPointBuilder),
+                GeometryKind::MultiLineString => quote!(MultiLineStringBuilder),
+                GeometryKind::MultiPolygon => quote!(MultiPolygonBuilder),
+                GeometryKind::Geometry => quote!(GeometryBuilder),
+                GeometryKind::GeometryCollection => quote!(GeometryCollectionBuilder),
+            };
             let ident = &fi.ident;
-
-            let (builder_path, push_method_ident) = match kind {
-                GeometryKind::Point => (
-                    quote!(::geoparquet_batch_writer::__dep::geoarrow_array::builder::PointBuilder),
-                    format_ident!("push_point"),
-                ),
-                GeometryKind::LineString => (
-                    quote!(::geoparquet_batch_writer::__dep::geoarrow_array::builder::LineStringBuilder),
-                    format_ident!("push_line_string"),
-                ),
-                GeometryKind::Polygon => (
-                    quote!(::geoparquet_batch_writer::__dep::geoarrow_array::builder::PolygonBuilder),
-                    format_ident!("push_polygon"),
-                ),
-                GeometryKind::MultiPoint => (
-                    quote!(::geoparquet_batch_writer::__dep::geoarrow_array::builder::MultiPointBuilder),
-                    format_ident!("push_multi_point"),
-                ),
-                GeometryKind::MultiLineString => (
-                    quote!(::geoparquet_batch_writer::__dep::geoarrow_array::builder::MultiLineStringBuilder),
-                    format_ident!("push_multi_line_string"),
-                ),
-                GeometryKind::MultiPolygon => (
-                    quote!(::geoparquet_batch_writer::__dep::geoarrow_array::builder::MultiPolygonBuilder),
-                    format_ident!("push_multi_polygon"),
-                ),
-                GeometryKind::Geometry => (
-                    quote!(::geoparquet_batch_writer::__dep::geoarrow_array::builder::GeometryBuilder),
-                    format_ident!("push_geometry"),
-                ),
-                GeometryKind::GeometryCollection => (
-                    quote!(::geoparquet_batch_writer::__dep::geoarrow_array::builder::GeometryCollectionBuilder),
-                    format_ident!("push_geometry_collection"),
-                ),
-            };
-
-            // Make builder pushes respect nullability and silence any unused Result from push_null
-            let push_tokens = if fi.is_option {
-                quote! {
-                    for row in rows {
-                        if let Some(g) = row.#ident.as_ref() {
-                            let _ = #b_ident.#push_method_ident(Some(g));
-                        } else {
-                            // If push_null returns a Result in this geoarrow version, ignore it explicitly
-                            let _ = #b_ident.push_null();
-                        }
-                    }
-                }
+            let value = if is_option {
+                quote!(row.#ident.as_ref())
             } else {
-                quote! {
-                    for row in rows {
-                        let g = &row.#ident;
-                        let _ = #b_ident.#push_method_ident(Some(g));
-                    }
-                }
+                quote!(::std::option::Option::Some(&row.#ident))
             };
-
             array_expr_tokens.push(quote! {{
                 use ::geoparquet_batch_writer::__dep::geoarrow_array::GeoArrowArray as _;
-                let mut #b_ident = #builder_path::new(#geom_type_ident.clone());
-                #push_tokens
-                let #arr_ident = ::std::sync::Arc::new(#b_ident.finish().into_array_ref());
-                #arr_ident
+                let mut builder = ::geoparquet_batch_writer::__dep::geoarrow_array::builder::#builder::new(#geom_type_ident);
+                for row in rows {
+                    builder.push_geometry(#value)?;
+                }
+                builder.finish().into_array_ref()
             }});
 
             // Initialize the appropriate GeoArrow schema type with requested dim

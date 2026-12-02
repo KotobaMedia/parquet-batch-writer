@@ -13,4 +13,4 @@ anyhow = "1"
 geoparquet-batch-writer = { version = "0.1.4", path = "../core" }
 clap = { version = "4", features = ["derive"] }
 geo-types = "0.7"
-rand = "0.8"
+rand = "0.10"

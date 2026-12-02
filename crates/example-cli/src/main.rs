@@ -2,7 +2,7 @@ use anyhow::{Ok, Result, anyhow};
 use clap::Parser;
 use geo_types::Point;
 use geoparquet_batch_writer::{GeoParquetBatchWriter, GeoParquetRowData, GeoParquetRowStruct};
-use rand::prelude::*;
+use rand::RngExt;
 use std::path::{Path, PathBuf};
 
 #[derive(Parser)]
@@ -41,13 +41,13 @@ fn parse_bbox(bbox_str: &str) -> Result<(f64, f64, f64, f64)> {
 }
 
 fn generate_random_points(count: usize, bbox: (f64, f64, f64, f64)) -> Vec<Point<f64>> {
-    let mut rng = thread_rng();
+    let mut rng = rand::rng();
     let (min_lon, min_lat, max_lon, max_lat) = bbox;
 
     (0..count)
         .map(|_| {
-            let lon = rng.gen_range(min_lon..=max_lon);
-            let lat = rng.gen_range(min_lat..=max_lat);
+            let lon = rng.random_range(min_lon..=max_lon);
+            let lat = rng.random_range(min_lat..=max_lat);
             Point::new(lon, lat)
         })
         .collect()

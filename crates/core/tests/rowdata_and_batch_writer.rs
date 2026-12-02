@@ -2,7 +2,10 @@ use std::fs;
 use std::path::PathBuf;
 
 use anyhow::Result;
-use geo_types::{Geometry, LineString, MultiLineString, MultiPoint, MultiPolygon, Point, Polygon};
+use geo_types::{
+    Geometry, GeometryCollection, LineString, MultiLineString, MultiPoint, MultiPolygon, Point,
+    Polygon,
+};
 use geoparquet_batch_writer::{BatchConfig, GeoParquetBatchWriter, GeoParquetRowData};
 
 #[derive(Clone, GeoParquetRowData)]
@@ -161,6 +164,27 @@ fn optional_fields_and_nulls() -> Result<()> {
     let arrays = RowOptional::to_arrays(&rows)?;
     // id, flag, note, geom
     assert_eq!(arrays.len(), 4);
+    Ok(())
+}
+
+#[test]
+fn optional_geometry_collections_match_schema() -> Result<()> {
+    #[derive(GeoParquetRowData)]
+    struct Row {
+        geom: Option<GeometryCollection<f64>>,
+    }
+
+    let rows = [
+        Row { geom: None },
+        Row {
+            geom: Some(GeometryCollection::from(vec![Point::new(1.0, 2.0)])),
+        },
+    ];
+    let arrays = Row::to_arrays(&rows)?;
+    assert_eq!(arrays[0].data_type(), Row::schema().field(0).data_type());
+    assert_eq!(arrays[0].len(), 2);
+    assert!(arrays[0].is_null(0));
+    assert!(arrays[0].is_valid(1));
     Ok(())
 }
 
