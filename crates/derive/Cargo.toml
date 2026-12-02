@@ -2,7 +2,7 @@
 name = "geoparquet-batch-writer-derive"
 description = "A library for convenient batch writing of GeoParquet files (derive macro)"
 repository = "https://github.com/KotobaMedia/geoparquet-batch-writer/"
-version = "0.1.4"
+version = "0.2.0"
 license = "MIT"
 edition = "2024"
 publish = true

@@ -2,7 +2,7 @@
 name = "geoparquet-batch-writer"
 description = "A library for convenient batch writing of GeoParquet files"
 repository = "https://github.com/KotobaMedia/geoparquet-batch-writer/"
-version = "0.1.4"
+version = "0.2.0"
 license = "MIT"
 edition = "2024"
 keywords = ["geoparquet"]
@@ -18,7 +18,7 @@ geoarrow-array = "0.10"
 geoarrow-schema = "0.10"
 geoparquet = "0.10"
 parquet = { version = "60", features = ["arrow"] }
-geoparquet-batch-writer-derive = { version = "=0.1.4", path = "../derive" }
+geoparquet-batch-writer-derive = { version = "=0.2.0", path = "../derive" }
 
 [dev-dependencies]
 tempfile = "3"

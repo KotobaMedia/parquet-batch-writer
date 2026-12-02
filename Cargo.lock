@@ -814,7 +814,7 @@ dependencies = [
 
 [[package]]
 name = "geoparquet-batch-writer"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "arrow-array",
@@ -833,7 +833,7 @@ dependencies = [
 
 [[package]]
 name = "geoparquet-batch-writer-derive"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "darling",
  "proc-macro2",
